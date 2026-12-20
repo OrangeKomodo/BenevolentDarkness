@@ -12,7 +12,7 @@ namespace AI.Guard
 
 		private void OnTriggerEnter2D(Collider2D otherCollider)
 		{
-			if (otherCollider.gameObject.Equals(Guard.gameObject) && Guard.NextStop == transform)
+			if (otherCollider.gameObject == Guard.gameObject && Guard.NextStop == transform)
 			{
 				ForceUpdate();
 			}
@@ -20,12 +20,13 @@ namespace AI.Guard
 
 		public void ForceUpdate()
 		{
+			// Stationary Guards stay at this stop forever
 			if (Stationary)
 			{
 				Guard.StopReached(Mathf.Infinity, IdleDirection, transform);
 				return;
 			}
-			
+
 			Guard.StopReached(IdleTime, IdleDirection, NextStop);
 		}
 	}

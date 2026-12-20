@@ -1,33 +1,7 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Items
 {
-	[System.Serializable]
-	public class MissionItemQuickSave {
-		public bool Active;
-	}
-
-	[System.Serializable]
-	public class DoorQuickSave {
-		public bool Locked;
-	}
-
-	[System.Serializable]
-	public class ButtonQuickSave {
-		public bool Used;
-	}
-
-	[System.Serializable]
-	public class HidingPlaceQuickSave {
-		public bool IsHiding;
-	}
-
-	[System.Serializable]
-	public class TriggerAreaQuickSave {
-		public bool Triggered;
-	}
-
 	public class ItemManager : MonoBehaviour
 	{
 		public MissionItem[] MissionItems;
@@ -36,100 +10,66 @@ namespace Items
 		public HidingPlace[] HidingPlaces;
 		public TriggerArea[] TriggerAreas;
 
-		private List<MissionItemQuickSave> _missionItemQuickSave = new List<MissionItemQuickSave>();
-		private List<DoorQuickSave> _doorQuickSave = new List<DoorQuickSave>();
-		private List<ButtonQuickSave> _buttonQuickSave = new List<ButtonQuickSave>();
-		private List<HidingPlaceQuickSave> _hidingPlaceQuickSave = new List<HidingPlaceQuickSave>();
-		private List<TriggerAreaQuickSave> _triggerAreaQuickSave = new List<TriggerAreaQuickSave>();
+		private bool[] _missionItemsActive;
+		private bool[] _doorsLocked;
+		private bool[] _buttonsUsed;
+		private bool[] _hidingPlacesHiding;
+		private bool[] _triggerAreasTriggered;
 
-		private bool _variablesSet = false;
-
-		private void Start()
+		private void Awake()
 		{
-			SetVariables();
-		}
-
-		private void SetVariables()
-		{
-			for (int missionItemIndex = 0; missionItemIndex < MissionItems.Length; ++missionItemIndex)
-			{
-				_missionItemQuickSave.Add(new MissionItemQuickSave());
-			}
-			for (int doorItemIndex = 0; doorItemIndex < Doors.Length; ++doorItemIndex)
-			{
-				_doorQuickSave.Add(new DoorQuickSave());
-			}
-			for (int buttonItemIndex = 0; buttonItemIndex < Buttons.Length; ++buttonItemIndex)
-			{
-				_buttonQuickSave.Add(new ButtonQuickSave());
-			}
-			for (int hidingPlaceIndex = 0; hidingPlaceIndex < HidingPlaces.Length; ++hidingPlaceIndex)
-			{
-				_hidingPlaceQuickSave.Add(new HidingPlaceQuickSave());
-			}
-			for (int triggerAreaIndex = 0; triggerAreaIndex < TriggerAreas.Length; ++triggerAreaIndex)
-			{
-				_triggerAreaQuickSave.Add(new TriggerAreaQuickSave());
-			}
-
-			_variablesSet = true;
+			_missionItemsActive = new bool[MissionItems.Length];
+			_doorsLocked = new bool[Doors.Length];
+			_buttonsUsed = new bool[Buttons.Length];
+			_hidingPlacesHiding = new bool[HidingPlaces.Length];
+			_triggerAreasTriggered = new bool[TriggerAreas.Length];
 		}
 
 		public void QuickSave()
 		{
-			if (!_variablesSet)
+			for (int missionItemIndex = 0; missionItemIndex < MissionItems.Length; ++missionItemIndex)
 			{
-				SetVariables();
+				_missionItemsActive[missionItemIndex] = MissionItems[missionItemIndex].gameObject.activeInHierarchy;
 			}
-
-			for (int missionItemIndex = 0; missionItemIndex < _missionItemQuickSave.Count; ++missionItemIndex)
+			for (int doorIndex = 0; doorIndex < Doors.Length; ++doorIndex)
 			{
-				_missionItemQuickSave[missionItemIndex].Active = MissionItems[missionItemIndex].gameObject.activeInHierarchy;
+				_doorsLocked[doorIndex] = Doors[doorIndex].Locked;
 			}
-			for (int doorItemIndex = 0; doorItemIndex < _doorQuickSave.Count; ++doorItemIndex)
+			for (int buttonIndex = 0; buttonIndex < Buttons.Length; ++buttonIndex)
 			{
-				_doorQuickSave[doorItemIndex].Locked = Doors[doorItemIndex].Locked;
+				_buttonsUsed[buttonIndex] = Buttons[buttonIndex].Used;
 			}
-			for (int buttonItemIndex = 0; buttonItemIndex < _buttonQuickSave.Count; ++buttonItemIndex)
+			for (int hidingPlaceIndex = 0; hidingPlaceIndex < HidingPlaces.Length; ++hidingPlaceIndex)
 			{
-				_buttonQuickSave[buttonItemIndex].Used = Buttons[buttonItemIndex].Used;
+				_hidingPlacesHiding[hidingPlaceIndex] = HidingPlaces[hidingPlaceIndex].IsHiding;
 			}
-			for (int hidingPlaceIndex = 0; hidingPlaceIndex < _hidingPlaceQuickSave.Count; ++hidingPlaceIndex)
+			for (int triggerAreaIndex = 0; triggerAreaIndex < TriggerAreas.Length; ++triggerAreaIndex)
 			{
-				_hidingPlaceQuickSave[hidingPlaceIndex].IsHiding = HidingPlaces[hidingPlaceIndex].IsHiding;
-			}
-			for (int triggerAreaIndex = 0; triggerAreaIndex < _triggerAreaQuickSave.Count; ++triggerAreaIndex)
-			{
-				_triggerAreaQuickSave[triggerAreaIndex].Triggered = TriggerAreas[triggerAreaIndex].Triggered;
+				_triggerAreasTriggered[triggerAreaIndex] = TriggerAreas[triggerAreaIndex].Triggered;
 			}
 		}
 
 		public void QuickLoad()
 		{
-			if (!_variablesSet)
+			for (int missionItemIndex = 0; missionItemIndex < MissionItems.Length; ++missionItemIndex)
 			{
-				SetVariables();
+				MissionItems[missionItemIndex].gameObject.SetActive(_missionItemsActive[missionItemIndex]);
 			}
-
-			for (int missionItemIndex = 0; missionItemIndex < _missionItemQuickSave.Count; ++missionItemIndex)
+			for (int doorIndex = 0; doorIndex < Doors.Length; ++doorIndex)
 			{
-				MissionItems[missionItemIndex].gameObject.SetActive(_missionItemQuickSave[missionItemIndex].Active);
+				Doors[doorIndex].Locked = _doorsLocked[doorIndex];
 			}
-			for (int doorItemIndex = 0; doorItemIndex < _doorQuickSave.Count; ++doorItemIndex)
+			for (int buttonIndex = 0; buttonIndex < Buttons.Length; ++buttonIndex)
 			{
-				Doors[doorItemIndex].Locked = _doorQuickSave[doorItemIndex].Locked;
+				Buttons[buttonIndex].SetUsed(_buttonsUsed[buttonIndex]);
 			}
-			for (int buttonItemIndex = 0; buttonItemIndex < _buttonQuickSave.Count; ++buttonItemIndex)
+			for (int hidingPlaceIndex = 0; hidingPlaceIndex < HidingPlaces.Length; ++hidingPlaceIndex)
 			{
-				Buttons[buttonItemIndex].Used = _buttonQuickSave[buttonItemIndex].Used;
+				HidingPlaces[hidingPlaceIndex].RestoreHiding(_hidingPlacesHiding[hidingPlaceIndex]);
 			}
-			for (int hidingPlaceIndex = 0; hidingPlaceIndex < _hidingPlaceQuickSave.Count; ++hidingPlaceIndex)
+			for (int triggerAreaIndex = 0; triggerAreaIndex < TriggerAreas.Length; ++triggerAreaIndex)
 			{
-				HidingPlaces[hidingPlaceIndex].IsHiding = _hidingPlaceQuickSave[hidingPlaceIndex].IsHiding;
-			}
-			for (int triggerAreaIndex = 0; triggerAreaIndex < _triggerAreaQuickSave.Count; ++triggerAreaIndex)
-			{
-				TriggerAreas[triggerAreaIndex].Triggered = _triggerAreaQuickSave[triggerAreaIndex].Triggered;
+				TriggerAreas[triggerAreaIndex].Triggered = _triggerAreasTriggered[triggerAreaIndex];
 			}
 		}
 	}

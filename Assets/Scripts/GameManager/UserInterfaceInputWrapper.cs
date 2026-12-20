@@ -15,15 +15,15 @@ namespace GameManager
         public Color SpecialSelected = Color.white;
         public Color SpecialNotSelected = Color.gray;
 
-        private int _buttonCount = 0;
+        // How far the stick has to be pushed, and how long to wait between moves, when navigating the menu with a Gamepad
+        private const float GamepadNavigationThreshold = 0.19f;
+        private const float GamepadNavigationDelay = 0.2f;
+
         private int _activeButtonIndex = 0;
         private float _nextChangeTime;
 
-        protected virtual void Start()
-        {
-            // Save the button length on start
-            _buttonCount = Buttons.Length;
-        }
+        // Read the length directly - OnEnable (and so UpdateInputMode) runs before Start
+        private int ButtonCount => Buttons == null ? 0 : Buttons.Length;
 
         // Use Update loop to handle common inputs
         protected virtual void Update()
@@ -55,21 +55,22 @@ namespace GameManager
         protected virtual void HandleGamepadInput()
         {
             // If there are no menu buttons, we don't care
-            if (_buttonCount == 0)
+            if (ButtonCount == 0)
             {
                 return;
             }
 
             // Cycle through menu buttons and highlight the currently selected one
             float gamepadYAxis = -Input.GetAxis("Vertical");
-            if (_nextChangeTime <= Time.realtimeSinceStartup && Mathf.Abs(gamepadYAxis) > 0.19f)
+            if (_nextChangeTime <= Time.realtimeSinceStartup && Mathf.Abs(gamepadYAxis) > GamepadNavigationThreshold)
             {
                 PlayChangeSelectionSound();
 
-                _activeButtonIndex = (_activeButtonIndex + (int)(gamepadYAxis / Mathf.Abs(gamepadYAxis)) + _buttonCount) % _buttonCount;
+                int step = gamepadYAxis > 0f ? 1 : -1;
+                _activeButtonIndex = (_activeButtonIndex + step + ButtonCount) % ButtonCount;
                 HighlightButton(_activeButtonIndex);
 
-                _nextChangeTime = Time.realtimeSinceStartup + 0.2f;
+                _nextChangeTime = Time.realtimeSinceStartup + GamepadNavigationDelay;
             }
         }
 
@@ -116,15 +117,15 @@ namespace GameManager
         public void MainMenu()
         {
             PlaySelectSound();
-            PlayerPrefs.SetInt("MainMenuSetting", 1);
-            SceneManager.LoadScene("Main Menu");
+            PlayerPrefs.SetInt(PrefsKeys.MainMenuSetting, MenuIndexes.MainMenu);
+            SceneManager.LoadScene(SceneNames.MainMenu);
         }
 
         public void ToLevelSelect()
         {
             PlaySelectSound();
-            PlayerPrefs.SetInt("MainMenuSetting", 2);
-            SceneManager.LoadScene("Main Menu");
+            PlayerPrefs.SetInt(PrefsKeys.MainMenuSetting, MenuIndexes.LevelSelect);
+            SceneManager.LoadScene(SceneNames.MainMenu);
         }
 
         public void QuitGame()
@@ -140,7 +141,7 @@ namespace GameManager
         // Highlight the given button - use -1 to highlight all of them
         private void HighlightButton(int newButton)
         {
-            for (int buttonIndex = 0; buttonIndex < _buttonCount; ++buttonIndex)
+            for (int buttonIndex = 0; buttonIndex < ButtonCount; ++buttonIndex)
             {
                 bool buttonIsSpecial = SpecialButtonIndexes.Contains(buttonIndex);
                 Color selectedColor = buttonIsSpecial ? SpecialSelected : Selected;
@@ -151,9 +152,9 @@ namespace GameManager
             }
         }
 
-        private void PlayChangeSelectionSound() => AudioManager.Instance.PlaySound("Swish");
+        private void PlayChangeSelectionSound() => AudioManager.Instance.PlaySound(SoundNames.Swish);
 
-        private void PlaySelectSound() => AudioManager.Instance.PlaySound("Select");
+        private void PlaySelectSound() => AudioManager.Instance.PlaySound(SoundNames.Select);
 
         #endregion
 

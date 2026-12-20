@@ -1,5 +1,4 @@
-﻿using AI.Guard;
-using AI.Sentry;
+﻿using AI;
 using Items;
 using Player;
 using UnityEngine;
@@ -12,9 +11,11 @@ namespace GameManager
 		public Transform EnemiesHolder;
 		public Transform ItemsHolder;
 
+		// Wait a moment after the level loads before taking the starting Quick Save
+		private const float StartingSaveDelay = 0.1f;
+
 		private PlayerController _playerController;
-		private Guard[] _guards;
-		private Sentry[] _sentries;
+		private Enemy[] _enemies;
 		private ItemManager _itemManager;
 
 		private bool _started = false;
@@ -22,14 +23,13 @@ namespace GameManager
 		private void Start()
 		{
 			_playerController = Player.GetComponent<PlayerController>();
-			_guards = EnemiesHolder.GetComponentsInChildren<Guard>();
-			_sentries = EnemiesHolder.GetComponentsInChildren<Sentry>();
+			_enemies = EnemiesHolder.GetComponentsInChildren<Enemy>();
 			_itemManager = ItemsHolder.GetComponent<ItemManager>();
 		}
 
 		private void Update()
 		{
-			if (Time.time > 0.1f && !_started)
+			if (!_started && Time.timeSinceLevelLoad > StartingSaveDelay)
 			{
 				QuickSaveAll();
 				_started = true;
@@ -37,29 +37,10 @@ namespace GameManager
 
 			if (Input.GetKeyDown(KeyCode.F5))
 			{
-				if (_playerController.GetStatus() && MenuSwitcher.Instance.SelectedMenu == 0)
+				// Only allow saving while alive, in-game, and not noticed by any enemy
+				if (_playerController.GetStatus() && MenuSwitcher.Instance.SelectedMenu == MenuIndexes.InGameHud && !AnyEnemySuspicious())
 				{
-					bool isSeen = false;
-					for (int i = 0; i < _guards.Length && !isSeen; i++)
-					{
-						if (!isSeen)
-						{
-							isSeen = _guards[i].SuspicionPercentage > 0f;
-						}
-					}
-
-					for (int i = 0; i < _sentries.Length; i++)
-					{
-						if (!isSeen)
-						{
-							isSeen = _sentries[i].SuspicionPercentage > 0f;
-						}
-					}
-
-					if (!isSeen)
-					{
-						QuickSaveAll();
-					}
+					QuickSaveAll();
 				}
 			}
 			else if (Input.GetKeyDown(KeyCode.F9))
@@ -68,41 +49,51 @@ namespace GameManager
 			}
 		}
 
+		private bool AnyEnemySuspicious()
+		{
+			for (int enemyIndex = 0; enemyIndex < _enemies.Length; enemyIndex++)
+			{
+				if (_enemies[enemyIndex].SuspicionPercentage > 0f)
+				{
+					return true;
+				}
+			}
+
+			return false;
+		}
+
 		private void QuickSaveAll()
 		{
 			MoralitySystem.Instance.QuickSave();
 			_playerController.QuickSave();
-			
-			for (int i = 0; i < _guards.Length; i++)
+
+			for (int enemyIndex = 0; enemyIndex < _enemies.Length; enemyIndex++)
 			{
-				_guards[i].QuickSave();
+				_enemies[enemyIndex].QuickSave();
 			}
 
-			for (int i = 0; i < _sentries.Length; i++)
-			{
-				_sentries[i].QuickSave();
-			}
-			
 			_itemManager.QuickSave();
 		}
 
 		public void QuickLoadAll()
 		{
-			MenuSwitcher.Instance.LoadMenu(0);
+			// Loading can happen from the Pause or Mission Failed menus, so get back into the game properly
+			Time.timeScale = 1f;
+			Cursor.lockState = CursorLockMode.Locked;
+			Cursor.visible = false;
+			MenuSwitcher.Instance.LoadMenu(MenuIndexes.InGameHud);
 			MoralitySystem.Instance.QuickLoad();
 			_playerController.QuickLoad();
-			
-			for (int i = 0; i < _guards.Length; i++)
+
+			for (int enemyIndex = 0; enemyIndex < _enemies.Length; enemyIndex++)
 			{
-				_guards[i].QuickLoad();
+				_enemies[enemyIndex].QuickLoad();
 			}
 
-			for (int i = 0; i < _sentries.Length; i++)
-			{
-				_sentries[i].QuickLoad();
-			}
-			
 			_itemManager.QuickLoad();
+
+			// Saves are only made while nothing is chasing the Player, so silence any alarm that's still going
+			AudioManager.Instance.StopSound(SoundNames.Alarm);
 		}
 	}
 }

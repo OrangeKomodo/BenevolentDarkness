@@ -1,10 +1,12 @@
-﻿using Player;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace DamageSystem
 {
 	public class LivingEntity : MonoBehaviour
 	{
+		// Damage that's guaranteed to kill anything
+		public const float InstantKillDamage = 1000f;
+
 		[SerializeField]
 		protected float StartingHealth;
 		[SerializeField]

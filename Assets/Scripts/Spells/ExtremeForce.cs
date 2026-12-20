@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using GameManager;
+using UnityEngine;
 
 namespace Spells
 {
@@ -13,16 +14,17 @@ namespace Spells
 
 		private void Start()
 		{
-			PlayerController.PlaySound("Extreme Force");
+			PlayerController.PlaySound(SoundNames.ExtremeForce);
 
-			// Stretches the Area Effector to fill the room in front of the Player
+			// Stretches the Area Effector to fill the room in front of the Player (or the max distance if there's no wall)
 			RaycastHit2D forceHit = Physics2D.Raycast(transform.position, transform.right, MaxDistance, WhatIsWall);
-			float wallDistance = forceHit.distance - GapBeforeWall;
-			BoxCollider.size = new Vector2(wallDistance, BoxCollider.size.y);
-			BoxCollider.offset = new Vector2(wallDistance / 2f, BoxCollider.offset.y);
+			float wallDistance = forceHit.collider != null ? forceHit.distance : MaxDistance;
+			float fieldLength = Mathf.Max(wallDistance - GapBeforeWall, 0f);
+			BoxCollider.size = new Vector2(fieldLength, BoxCollider.size.y);
+			BoxCollider.offset = new Vector2(fieldLength / 2f, BoxCollider.offset.y);
 
 			// Set the force angle to face away from the Player
-			AreaEffector2D.forceAngle = transform.rotation.y == 1f ? 180 : 0;
+			AreaEffector2D.forceAngle = transform.right.x < 0f ? 180f : 0f;
 		}
 	}
 }

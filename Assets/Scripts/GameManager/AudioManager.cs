@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System.Collections.Generic;
+using UnityEngine;
 using UnityEngine.Audio;
 
 namespace GameManager
@@ -12,75 +13,67 @@ namespace GameManager
 		public AudioMixerGroup MusicMixerGroup;
 		[SerializeField] private Sound[] MusicClips;
 
-		private void Start()
+		private readonly Dictionary<string, Sound> _sfxByName = new Dictionary<string, Sound>();
+
+		// Set up the audio sources in Awake so other scripts can play sounds from their Start functions
+		protected override void Awake()
 		{
+			base.Awake();
+
+			// If this was a duplicate it's already been destroyed
+			if (IsDuplicate)
+			{
+				return;
+			}
+
 			// Set up the SFX GameObject and create an AudioSource for each sound
 			// Only these sounds may be played from within the game
-			GameObject sfxGameObject = new GameObject("Audio_SFX_Clips");
-			sfxGameObject.transform.SetParent(this.transform);
-			
+			CreateSources("Audio_SFX_Clips", SfxClips, SfxMixerGroup);
 			for (int clipIndex = 0; clipIndex < SfxClips.Length; ++clipIndex)
 			{
-				AudioSource audioSource = sfxGameObject.AddComponent<AudioSource>();
-				Sound sfxClip = SfxClips[clipIndex];
-				
-				sfxClip.SetSource(SfxMixerGroup, audioSource);
-				if (sfxClip.PlayOnAwake)
+				string clipName = SfxClips[clipIndex].ClipName;
+				if (!string.IsNullOrWhiteSpace(clipName) && !_sfxByName.ContainsKey(clipName))
 				{
-					sfxClip.Play();
+					_sfxByName.Add(clipName, SfxClips[clipIndex]);
 				}
 			}
-			
+
 			// Set up the Music GameObject and create an AudioSource for each sound
 			// These sounds may only be started by setting "PlayOnAwake" to True
 			// TODO: Add this to a DontDestroyOnLoad scene and implement a method that changes the music when the scene changes
-			GameObject musicGameObject = new GameObject("Audio_Music_Clips");
-			musicGameObject.transform.SetParent(this.transform);
-			
-			for (int clipIndex = 0; clipIndex < MusicClips.Length; ++clipIndex)
+			CreateSources("Audio_Music_Clips", MusicClips, MusicMixerGroup);
+		}
+
+		private void CreateSources(string holderName, Sound[] sounds, AudioMixerGroup mixerGroup)
+		{
+			GameObject holder = new GameObject(holderName);
+			holder.transform.SetParent(transform);
+
+			for (int clipIndex = 0; clipIndex < sounds.Length; ++clipIndex)
 			{
-				AudioSource audioSource = musicGameObject.AddComponent<AudioSource>();
-				Sound musicClip = MusicClips[clipIndex];
-				
-				musicClip.SetSource(MusicMixerGroup, audioSource);
-				if (musicClip.PlayOnAwake)
+				Sound sound = sounds[clipIndex];
+				sound.SetSource(mixerGroup, holder.AddComponent<AudioSource>());
+
+				if (sound.PlayOnAwake)
 				{
-					musicClip.Play();
+					sound.Play();
 				}
 			}
 		}
 
 		public void PlaySound(string clipName)
 		{
-			Sound sfxSound = GetSfxSound(clipName);
-			if (sfxSound == null)
-			{
-				return;
-			}
-			
-			sfxSound.Play();
+			GetSfxSound(clipName)?.Play();
 		}
 
 		public void StopSound(string clipName)
 		{
-			Sound sfxSound = GetSfxSound(clipName);
-			if (sfxSound == null)
-			{
-				return;
-			}
-			
-			sfxSound.Stop();
+			GetSfxSound(clipName)?.Stop();
 		}
 
 		public void PauseSound(string clipName, bool pause)
 		{
-			Sound sfxSound = GetSfxSound(clipName);
-			if (sfxSound == null)
-			{
-				return;
-			}
-			
-			sfxSound.Pause(pause);
+			GetSfxSound(clipName)?.Pause(pause);
 		}
 
 		private Sound GetSfxSound(string clipName)
@@ -89,13 +82,10 @@ namespace GameManager
 			{
 				return null;
 			}
-			
-			for (int clipIndex = 0; clipIndex < SfxClips.Length; ++clipIndex)
+
+			if (_sfxByName.TryGetValue(clipName, out Sound sound))
 			{
-				if (SfxClips[clipIndex].ClipName == clipName)
-				{
-					return SfxClips[clipIndex];
-				}
+				return sound;
 			}
 
 			//Debug.LogError("There is no SFX sound called: " + clipName);

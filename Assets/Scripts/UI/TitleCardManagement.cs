@@ -12,8 +12,8 @@ namespace UI
 			
 			if (Input.anyKeyDown)
 			{
-				MenuSwitcher.Instance.LoadMenu(1);
-				AudioManager.Instance.PlaySound("Select");
+				MenuSwitcher.Instance.LoadMenu(MenuIndexes.MainMenu);
+				AudioManager.Instance.PlaySound(SoundNames.Select);
 			}
 		}
 	}

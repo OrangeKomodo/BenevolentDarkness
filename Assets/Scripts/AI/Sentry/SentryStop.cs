@@ -10,7 +10,7 @@ namespace AI.Sentry
 
 		private void OnTriggerEnter2D(Collider2D otherCollider)
 		{
-			if (otherCollider.gameObject.Equals(Sentry.gameObject) && Sentry.NextStop == transform)
+			if (otherCollider.gameObject == Sentry.gameObject && Sentry.NextStop == transform)
 			{
 				ForceUpdate();
 			}

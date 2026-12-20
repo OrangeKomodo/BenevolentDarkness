@@ -11,25 +11,25 @@ namespace GameManager
 		private void Start()
 		{
 			Time.timeScale = 1f;
-			if (SceneManager.GetActiveScene().name.Equals("Main Menu"))
+
+			// Other scenes can ask the Main Menu to open on a specific menu (see UserInterfaceInputWrapper)
+			if (SceneManager.GetActiveScene().name.Equals(SceneNames.MainMenu))
 			{
-				LoadMenu(PlayerPrefs.GetInt("MainMenuSetting", 0));
-				PlayerPrefs.DeleteKey("MainMenuSetting");
+				LoadMenu(PlayerPrefs.GetInt(PrefsKeys.MainMenuSetting, MenuIndexes.TitleCard));
+				PlayerPrefs.DeleteKey(PrefsKeys.MainMenuSetting);
 				return;
 			}
-			
+
 			LoadMenu(SelectedMenu);
 		}
 
+		// Enable only the given child of the Canvas
 		public void LoadMenu(int newMenu)
 		{
-			int x = 0;
 			SelectedMenu = newMenu;
-			foreach (Transform menu in Canvas)
+			for (int menuIndex = 0; menuIndex < Canvas.childCount; ++menuIndex)
 			{
-				menu.gameObject.SetActive(x == SelectedMenu);
-
-				x++;
+				Canvas.GetChild(menuIndex).gameObject.SetActive(menuIndex == SelectedMenu);
 			}
 		}
 	}

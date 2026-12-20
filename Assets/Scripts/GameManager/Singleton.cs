@@ -16,6 +16,9 @@ namespace GameManager
 
 		public static T Instance { get; private set; }
 
+		// True for an extra copy of the singleton that's being thrown away in Awake. Derived Awake functions should bail out.
+		protected bool IsDuplicate => Instance != this as T;
+
 		protected enum DuplicateActions
 		{
 			Ignore,

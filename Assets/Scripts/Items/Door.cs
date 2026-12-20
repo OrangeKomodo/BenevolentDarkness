@@ -1,4 +1,5 @@
-﻿using Player;
+﻿using GameManager;
+using Player;
 using UnityEngine;
 
 namespace Items
@@ -16,7 +17,7 @@ namespace Items
 
 		private void Start()
 		{
-			_playerController = GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerController>();
+			_playerController = GameObject.FindGameObjectWithTag(Tags.Player).GetComponent<PlayerController>();
 		}
 
 		public override void Interact()

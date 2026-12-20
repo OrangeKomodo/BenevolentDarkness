@@ -50,7 +50,13 @@ namespace GameManager
         protected override void Awake()
         {
             base.Awake();
-            
+
+            // Don't reset the real instance's Input Mode from a duplicate
+            if (IsDuplicate)
+            {
+                return;
+            }
+
             _currentInputMode = InputMode.Keyboard;
         }
 

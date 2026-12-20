@@ -1,62 +1,41 @@
 ﻿using System.Collections.Generic;
-using Player;
+using GameManager;
 using UnityEngine;
 
 namespace AI.Guard
 {
-	public class GuardVision : MonoBehaviour
+	public class GuardVision : EnemyVision
 	{
-		private bool _boxVisible = false;
-		private bool _circleVisible = false;
 		private bool _inRange = false;
 		private bool _wasInRange = false;
 
 		private Guard _guard;
-		private PolygonCollider2D _visionCollider;
 		private CircleCollider2D _attackCollider;
-		
-		private PlayerController _playerController;
-		private BoxCollider2D _playerBodyCollider;
-		private CircleCollider2D _playerFeetCollider;
 
-		private LayerMask _layerMask;
+		private readonly List<Guard> _visibleGuards = new List<Guard>();
+		private readonly List<Guard> _incapacitatedGuards = new List<Guard>();
 
-		private List<Guard> _visibleGuards = new List<Guard>();
-		private List<Guard> _incapacitatedGuards = new List<Guard>();
-
-		private void Start()
+		protected override void Start()
 		{
+			base.Start();
+
 			_guard = GetComponentInParent<Guard>();
-			_visionCollider = GetComponent<PolygonCollider2D>();
 			_attackCollider = GetComponent<CircleCollider2D>();
-			
-			_playerController = GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerController>();
-			_playerBodyCollider = _playerController.GetComponent<BoxCollider2D>();
-			_playerFeetCollider = _playerController.GetComponent<CircleCollider2D>();
-			
-			_layerMask = LayerMask.GetMask("Player", "Platforms", "Affected Platforms");
 		}
 
-		private void Update()
+		protected override void Update()
 		{
-			SearchForPlayer();
+			base.Update();
 
 			SearchForOtherGuards();
 		}
 
-		private void SearchForPlayer()
+		// Guards can't see the Player while they're disguised or sunk into the shadows.
+		protected override bool PlayerIsUndetectable => PlayerController.DisguisedAsGuard || PlayerController.InShadowSink;
+
+		// Let the Guard know when the Player steps in and out of melee range.
+		protected override void OnPlayerInVisionCone()
 		{
-			if (_playerController.DisguisedAsGuard || _playerController.InShadowSink)
-			{
-				return;
-			}
-
-			if (!_boxVisible && !_circleVisible)
-			{
-				_guard.LostPlayer();
-				return;
-			}
-
 			if (_inRange && !_wasInRange)
 			{
 				_guard.SetPlayerInMeleeRange();
@@ -68,90 +47,71 @@ namespace AI.Guard
 				_guard.SetPlayerOutOfMeleeRange();
 				_wasInRange = false;
 			}
-			
-			Vector2 visionPosition = transform.position;
-			Vector2 playerDirection = _playerController.transform.position - transform.position;
-			float clampedDistance = Mathf.Clamp(Vector2.Distance(transform.position, _playerController.transform.position), 0f, 15f);
-				
-			Debug.DrawRay(visionPosition, playerDirection.normalized * clampedDistance, Color.yellow);
-			RaycastHit2D playerRayHit = Physics2D.Raycast(visionPosition, playerDirection, clampedDistance, _layerMask);
-
-			if (playerRayHit.collider != null && playerRayHit.collider.tag.Equals("Player"))
-			{
-				_guard.CheckSeesPlayer(_playerController.VisibilityFactor);
-			}
 		}
 
+		// Look for incapacitated Guards on the same floor.
 		private void SearchForOtherGuards()
 		{
-			if (_visibleGuards.Count == 0)
-			{
-				return;
-			}
-			
+			Transform floor = transform.parent.parent.parent;
+
 			for (int fellowGuardIndex = 0; fellowGuardIndex < _visibleGuards.Count; fellowGuardIndex++)
 			{
 				Guard fellowGuard = _visibleGuards[fellowGuardIndex];
-				
-				if (fellowGuard.State != Guard.GuardState.Dead && fellowGuard.State != Guard.GuardState.Unconscious)
+
+				if (!fellowGuard.IsIncapacitated)
 				{
 					continue;
 				}
 
-				if (fellowGuard.transform.parent.parent != transform.parent.parent.parent)
+				if (fellowGuard.transform.parent.parent != floor)
 				{
 					continue;
 				}
-				
+
 				if (_incapacitatedGuards.Contains(fellowGuard))
 				{
 					continue;
 				}
-				
+
 				_incapacitatedGuards.Add(fellowGuard);
 				_guard.FoundGuard(fellowGuard);
 			}
 		}
 
-		private void OnTriggerEnter2D(Collider2D otherCollider)
+		private void UpdateMeleeRange()
 		{
-			if (otherCollider.tag.Equals("Player"))
+			_inRange = _attackCollider.IsTouching(PlayerBodyCollider) || _attackCollider.IsTouching(PlayerFeetCollider);
+		}
+
+		protected override void OnTriggerEnter2D(Collider2D otherCollider)
+		{
+			base.OnTriggerEnter2D(otherCollider);
+
+			if (otherCollider.CompareTag(Tags.Player))
 			{
-				if (otherCollider.Equals(_playerBodyCollider))
-				{
-					_boxVisible = true;
-				}
-				else if (otherCollider.Equals(_playerFeetCollider))
-				{
-					_circleVisible = true;
-				}
-				
-				_inRange = _attackCollider.IsTouching(_playerBodyCollider) || _attackCollider.IsTouching(_playerFeetCollider);
+				UpdateMeleeRange();
 			}
 
-			if (otherCollider.name.Equals("Guard Actual") && !_visibleGuards.Contains(otherCollider.GetComponent<Guard>()))
+			if (otherCollider.name.Equals(ObjectNames.GuardActual))
 			{
-				_visibleGuards.Add(otherCollider.GetComponent<Guard>());
+				Guard fellowGuard = otherCollider.GetComponent<Guard>();
+				if (fellowGuard != null && !_visibleGuards.Contains(fellowGuard))
+				{
+					_visibleGuards.Add(fellowGuard);
+				}
 			}
 		}
 
-		private void OnTriggerExit2D(Collider2D otherCollider)
+		protected override void OnTriggerExit2D(Collider2D otherCollider)
 		{
-			if (otherCollider.tag.Equals("Player"))
-			{
-				if (otherCollider.Equals(_playerBodyCollider) && !_visionCollider.IsTouching(_playerBodyCollider))
-				{
-					_boxVisible = false;
-				}
-				else if (otherCollider.Equals(_playerFeetCollider))
-				{
-					_circleVisible = false;
-				}
+			base.OnTriggerExit2D(otherCollider);
 
-				_inRange = _attackCollider.IsTouching(_playerBodyCollider) || _attackCollider.IsTouching(_playerFeetCollider);
+			if (otherCollider.CompareTag(Tags.Player))
+			{
+				UpdateMeleeRange();
 			}
 
-			if (otherCollider.name.Equals("Guard Actual") && _visibleGuards.Contains(otherCollider.GetComponent<Guard>()))
+			if (otherCollider.name.Equals(ObjectNames.GuardActual))
 			{
 				_visibleGuards.Remove(otherCollider.GetComponent<Guard>());
 			}

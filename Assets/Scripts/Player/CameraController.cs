@@ -36,13 +36,11 @@ namespace Player
 
 		private void FixedUpdate()
 		{
-			//Gets the scale of the player. If it's positive, the player is facing right and vice versa.
-			float targetScale = Target.localScale.x;
-			//Gets the absolute value of the target's scale.
-			float targetScalePositive = Mathf.Abs(targetScale);
+			//Gets the facing of the player from its scale. If it's positive, the player is facing right and vice versa.
+			float targetFacing = Mathf.Sign(Target.localScale.x);
 
 			//Finds how far ahead of the player the camera should be.
-			_mLookAheadPos = Vector3.right * (Offset.x * (targetScale / targetScalePositive));
+			_mLookAheadPos = Vector3.right * (Offset.x * targetFacing);
 			//Finds the exact position the camera should be focused on.
 			Vector3 aheadTargetPos = Target.position + _mLookAheadPos + Vector3.forward * _mOffsetZ;
 			//Lerps to that position.

@@ -6,6 +6,13 @@ namespace Items
 {
 	public class TriggerArea : MonoBehaviour
 	{
+		// What happens when the Player enters the area (set as a number in the Inspector)
+		private const int Level1End = 0;
+		private const int Level2End = 1;
+		private const int Level3End = 2;
+		private const int DeathArea = 3;
+		private const int FallingArea = 4;
+
 		public int FunctionNumber;
 		public bool SingleTrigger = false;
 		public bool Triggered = false;
@@ -16,12 +23,12 @@ namespace Items
 
 		private void Start()
 		{
-			_playerController = GameObject.FindGameObjectWithTag("Player").GetComponent<PlayerController>();
+			_playerController = GameObject.FindGameObjectWithTag(Tags.Player).GetComponent<PlayerController>();
 		}
 
 		private void OnTriggerEnter2D(Collider2D otherCollider)
 		{
-			if (otherCollider.tag.Equals("Player") && !_playerIn)
+			if (otherCollider.CompareTag(Tags.Player) && !_playerIn)
 			{
 				_playerIn = true;
 				PerformFunction();
@@ -30,7 +37,7 @@ namespace Items
 
 		private void OnTriggerExit2D(Collider2D otherCollider)
 		{
-			if (otherCollider.tag.Equals("Player") && _playerIn)
+			if (otherCollider.CompareTag(Tags.Player))
 			{
 				_playerIn = false;
 			}
@@ -42,58 +49,44 @@ namespace Items
 			{
 				return;
 			}
-			
+
 			switch (FunctionNumber)
 			{
-				case 0:
-				{
-					//Level 1 End
+				case Level1End:
+					// Level 1 is complete once the Ledger has been stolen
 					if (_playerController.Inventory.Contains("Ledger"))
 					{
 						ObjectiveSystem.Instance.SetObjectiveStatus(102, Objective.Status.Completed);
-						MenuSwitcher.Instance.LoadMenu(2);
-						_playerController.Freeze(true);
-						Triggered = true;
+						CompleteLevel();
 					}
-
 					break;
-				}
-				case 1:
-				{
-					//Level 2 End
+				case Level2End:
+					// Level 2 is complete once the Chalice has been stolen
 					if (_playerController.Inventory.Contains("Chalice"))
 					{
 						ObjectiveSystem.Instance.SetObjectiveStatus(202, Objective.Status.Completed);
-						MenuSwitcher.Instance.LoadMenu(2);
-						_playerController.Freeze(true);
-						Triggered = true;
+						CompleteLevel();
 					}
-
 					break;
-				}
-				case 2:
-				{
-					//Level 3 End
-					MenuSwitcher.Instance.LoadMenu(2);
-					_playerController.Freeze(true);
+				case Level3End:
+					CompleteLevel();
+					break;
+				case DeathArea:
+					_playerController.TakeHit(DamageSystem.LivingEntity.InstantKillDamage);
 					Triggered = true;
 					break;
-				}
-				case 3:
-				{
-					//Death Area
-					_playerController.TakeHit(1000);
-					Triggered = true;
-					break;
-				}
-				case 4:
-				{
-					//Falling Area
+				case FallingArea:
 					_playerController.IsFalling(true);
 					Triggered = true;
 					break;
-				}
 			}
+		}
+
+		private void CompleteLevel()
+		{
+			MenuSwitcher.Instance.LoadMenu(MenuIndexes.MissionComplete);
+			_playerController.Freeze(true);
+			Triggered = true;
 		}
 	}
 }

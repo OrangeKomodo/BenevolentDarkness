@@ -12,24 +12,20 @@ namespace UI
 		{
 			base.OnEnable();
 			
-			AudioManager.Instance?.StopSound("Alarm");
+			if (AudioManager.Instance != null)
+			{
+				AudioManager.Instance.StopSound(SoundNames.Alarm);
+			}
 		}
 
 		// Set the cause of Mission Failure text from the Morality System
 		public void SetCause(int causeIndex)
 		{
-			string causeText = "";
-
-			switch (causeIndex)
+			CauseText.text = causeIndex switch
 			{
-				case 0:
-				{
-					causeText = "You Died!";
-					break;
-				}
-			}
-
-			CauseText.text = causeText;
+				0 => "You Died!",
+				_ => ""
+			};
 		}
 
 		// Select Mission Failed Buttons
@@ -49,8 +45,8 @@ namespace UI
 			}
 		}
 
-		// Load last Quick Save
-		private void LoadLastSave()
+		// Load last Quick Save (wired up to the Load Last Save button)
+		public void LoadLastSave()
 		{
 			QuickSaveSystem.Instance.QuickLoadAll();
 		}

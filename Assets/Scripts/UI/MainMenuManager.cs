@@ -12,10 +12,10 @@ namespace UI
 			switch (button)
 			{
 				case 0:
-					LoadMenu(2);
+					LoadMenu(MenuIndexes.LevelSelect);
 					return;
 				case 1:
-					LoadMenu(3);
+					LoadMenu(MenuIndexes.Credits);
 					return;
 				case 2:
 					QuitGame();
@@ -28,7 +28,7 @@ namespace UI
 		{
 			base.Exit();
 			
-			LoadMenu(0);
+			LoadMenu(MenuIndexes.TitleCard);
 		}
 	}
 }

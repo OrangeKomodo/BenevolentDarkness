@@ -20,7 +20,7 @@ namespace Spells
 
 		private void Start()
 		{
-			AudioManager.Instance.PlaySound("Hellfire Blast");
+			AudioManager.Instance.PlaySound(SoundNames.HellfireBlast);
 			_rigidbody = GetComponent<Rigidbody2D>();
 
 			_rigidbody.linearVelocity = transform.right * Speed;
@@ -28,31 +28,26 @@ namespace Spells
 
 		private void OnTriggerEnter2D(Collider2D otherCollider)
 		{
-			if (otherCollider.tag.Equals("Enemy"))
+			// Burn the first living Guard hit
+			if (otherCollider.CompareTag(Tags.Enemy))
 			{
 				Guard guard = otherCollider.GetComponent<Guard>();
 
-				if (guard == null)
+				if (guard == null || guard.State == Guard.GuardState.Dead)
 				{
 					return;
 				}
 
-				if (guard.State == Guard.GuardState.Dead)
-				{
-					return;
-				}
-				
 				guard.TakeHit(DamageDone);
 				Destroy(gameObject);
 
 				return;
 			}
-			
-			if (otherCollider.tag.Equals("Wall") || otherCollider.tag.Equals("Platform"))
+
+			// Fizzle out on walls and platforms
+			if (otherCollider.CompareTag(Tags.Wall) || otherCollider.CompareTag(Tags.Platform))
 			{
 				Destroy(gameObject);
-
-				return;
 			}
 		}
 	}

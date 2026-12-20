@@ -80,7 +80,7 @@ namespace UI
 		{
 			base.Cancel();
 			
-			SceneManager.LoadScene("Main Menu");
+			SceneManager.LoadScene(SceneNames.MainMenu);
 		}
 	}
 }

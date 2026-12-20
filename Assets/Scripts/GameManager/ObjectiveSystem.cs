@@ -1,5 +1,4 @@
-﻿
-namespace GameManager
+﻿namespace GameManager
 {
 	public class ObjectiveSystem : Singleton<ObjectiveSystem>
 	{
@@ -7,39 +6,44 @@ namespace GameManager
 
 		public void SetObjectiveStatus(int objectiveNumber, Objective.Status newStatus)
 		{
-			int objectiveIndex = FindObjectiveIndex(objectiveNumber);
-
-			if (objectiveIndex == -1)
+			Objective objective = FindObjective(objectiveNumber);
+			if (objective == null)
 			{
 				return;
 			}
-			
-			Objectives[objectiveIndex].SetStatus(newStatus);
 
-			if (newStatus == Objective.Status.Completed)
+			objective.SetStatus(newStatus);
+
+			if (newStatus != Objective.Status.Completed)
 			{
-				for (int i = 0; i < Objectives[objectiveIndex].NextObjectives.Length; i++)
-				{
-					Objectives[FindObjectiveIndex(Objectives[objectiveIndex].NextObjectives[i])].IsActive = true;
-				}
-				Objectives[objectiveIndex].IsActive = false;
-				//Debug.Log ("Objective " + objectives [objectiveIndex].objectiveText + " completed!");
+				return;
 			}
+
+			// Activate the objectives that follow this one
+			for (int nextIndex = 0; nextIndex < objective.NextObjectives.Length; nextIndex++)
+			{
+				Objective nextObjective = FindObjective(objective.NextObjectives[nextIndex]);
+				if (nextObjective != null)
+				{
+					nextObjective.IsActive = true;
+				}
+			}
+
+			objective.IsActive = false;
+			//Debug.Log ("Objective " + objective.ObjectiveText + " completed!");
 		}
 
-		private int FindObjectiveIndex(int objectiveNumber)
+		private Objective FindObjective(int objectiveNumber)
 		{
 			for (int objectiveIndex = 0; objectiveIndex < Objectives.Length; ++objectiveIndex)
 			{
-				if (objectiveNumber != Objectives[objectiveIndex].ObjectiveNumber)
+				if (Objectives[objectiveIndex].ObjectiveNumber == objectiveNumber)
 				{
-					continue;
+					return Objectives[objectiveIndex];
 				}
-				
-				return objectiveIndex;
 			}
-			
-			return -1;
+
+			return null;
 		}
 	}
 }

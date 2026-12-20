@@ -21,7 +21,7 @@ namespace UI
 					LoadLevel("Level 3");
 					return;
 				case 3:
-					LoadMenu(1);
+					LoadMenu(MenuIndexes.MainMenu);
 					return;
 			}
 		}
@@ -31,7 +31,7 @@ namespace UI
 		{
 			base.Exit();
 			
-			LoadMenu(1);
+			LoadMenu(MenuIndexes.MainMenu);
 		}
 	}
 }

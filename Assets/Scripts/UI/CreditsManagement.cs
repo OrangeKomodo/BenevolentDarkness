@@ -9,7 +9,7 @@ namespace UI
 		{
 			base.Cancel();
 			
-			MenuSwitcher.Instance.LoadMenu(1);
+			MenuSwitcher.Instance.LoadMenu(MenuIndexes.MainMenu);
 		}
 
 		// Go back to Main Menu
@@ -17,7 +17,7 @@ namespace UI
 		{
 			base.Exit();
 			
-			MenuSwitcher.Instance.LoadMenu(1);
+			MenuSwitcher.Instance.LoadMenu(MenuIndexes.MainMenu);
 		}
 	}
 }

@@ -1,5 +1,6 @@
 ﻿using AI.Guard;
 using DamageSystem;
+using GameManager;
 using UnityEngine;
 
 namespace Player
@@ -20,6 +21,10 @@ namespace Player
 		private bool _seesBackside = false;
 
 		private bool _attackButtonPressed = true;
+
+		// The Attack axis counts as pressed when fully held, and as released once it drops back below the release threshold
+		private const float AttackPressedThreshold = 1f;
+		private const float AttackReleasedThreshold = 0.8f;
 
 		private void Start()
 		{
@@ -51,14 +56,14 @@ namespace Player
 		{
 			// Calculate the raycast to check for a Backside
 			Vector2 playerPosition = transform.position;
-			Vector2 attackDirection = transform.right * (transform.localScale.x / Mathf.Abs(transform.localScale.x));
+			Vector2 attackDirection = transform.right * Mathf.Sign(transform.localScale.x);
 
 			//Draw and perform the raycast
 			Debug.DrawRay(playerPosition, attackDirection * AttackRange, Color.magenta);
 			RaycastHit2D playerRayHit = Physics2D.Raycast(playerPosition, attackDirection, AttackRange, WhatAreEnemies);
 
 			// Negative check for the Backside
-			if (playerRayHit.collider == null || !playerRayHit.collider.name.Equals("Backside"))
+			if (playerRayHit.collider == null || !playerRayHit.collider.name.Equals(ObjectNames.Backside))
 			{
 				// If the Backside isn't seen when it previously was, unload the Attack Icons
 				if (_seesBackside)
@@ -78,10 +83,11 @@ namespace Player
 			}
 
 			// Handle player subduing the enemy
-			if (Input.GetButtonDown("Subdue"))
+			Guard guard = playerRayHit.collider.GetComponentInParent<Guard>();
+			if (Input.GetButtonDown("Subdue") && guard != null)
 			{
-				_playerController.PlaySound("Swipe");
-				playerRayHit.collider.GetComponentInParent<Guard>().OnGuardUnconscious();
+				_playerController.PlaySound(SoundNames.Swipe);
+				guard.OnGuardUnconscious();
 				_playerController.Attack(1);
 
 				return;
@@ -89,10 +95,11 @@ namespace Player
 
 			// Handle player attacking the enemy
 			// NOTE: It's purposeful that this attack ignores the cooldown. If the player has the enemy's backside, it should be a free kill.
-			if (Input.GetAxis("Attack") >= 1f)
+			LivingEntity target = playerRayHit.collider.GetComponentInParent<LivingEntity>();
+			if (Input.GetAxis("Attack") >= AttackPressedThreshold && target != null)
 			{
-				_playerController.PlaySound("Swipe");
-				playerRayHit.collider.GetComponentInParent<LivingEntity>().TakeHit(1000);
+				_playerController.PlaySound(SoundNames.Swipe);
+				target.TakeHit(LivingEntity.InstantKillDamage);
 				_playerController.Attack(0);
 				_attackButtonPressed = false;
 				_currentAttackCooldown = AttackCooldown;
@@ -113,24 +120,24 @@ namespace Player
 		private void HandleAttackButtonReleased()
 		{
 			// If the Attack button is fully pressed, record it
-			if (Input.GetAxis("Attack") >= 1f)
+			float attackAxis = Input.GetAxis("Attack");
+			if (attackAxis >= AttackPressedThreshold)
 			{
 				_attackButtonPressed = true;
 				return;
 			}
 			
 			// If the Attack button is a good deal un-pressed, reset the variable
-			if (Input.GetAxis("Attack") <= 0.8f)
+			if (attackAxis <= AttackReleasedThreshold)
 			{
 				_attackButtonPressed = false;
-				return;
 			}
 		}
 
 		private void PerformAttack()
 		{
 			// Check if the attack button is active
-			if (Input.GetAxis("Attack") < 1f)
+			if (Input.GetAxis("Attack") < AttackPressedThreshold)
 			{
 				return;
 			}
@@ -154,28 +161,26 @@ namespace Player
 			for (int enemyColliderIndex = 0; enemyColliderIndex < enemiesToDamage.Length; enemyColliderIndex++)
 			{
 				// Ignore the Backside and Player colliders that might be found in the list
-				if (enemiesToDamage[enemyColliderIndex].name.Equals("Backside") || enemiesToDamage[enemyColliderIndex].name.Equals("Player"))
+				Collider2D enemyCollider = enemiesToDamage[enemyColliderIndex];
+				if (enemyCollider.name.Equals(ObjectNames.Backside) || enemyCollider.name.Equals(ObjectNames.Player))
 				{
 					continue;
 				}
-					
-				enemiesToDamage[enemyColliderIndex].GetComponent<LivingEntity>().TakeHit(Damage);
+
+				LivingEntity enemy = enemyCollider.GetComponent<LivingEntity>();
+				if (enemy != null)
+				{
+					enemy.TakeHit(Damage);
+				}
 			}
 			
 			// Perform attack audio and animations
-			_playerController.PlaySound("Swipe");
+			_playerController.PlaySound(SoundNames.Swipe);
 			_playerController.Attack(0);
 			
 			// Set attack limiters
 			_currentAttackCooldown = AttackCooldown;
 			_attackButtonPressed = true;
 		}
-
-		/*private void OnDrawGizmosSelected()
-		{
-			// Optional function to draw the Attack Sphere for debugging
-			Gizmos.color = Color.red;
-			Gizmos.DrawWireSphere(AttackPos.position, AttackRange);
-		}*/
 	}
 }

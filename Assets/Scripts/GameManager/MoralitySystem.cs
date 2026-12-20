@@ -1,15 +1,13 @@
-﻿
-using UI;
+﻿using UI;
+using UnityEngine;
 
 namespace GameManager
 {
 	public class MoralitySystem : Singleton<MoralitySystem>
 	{
-
 		[System.Serializable]
 		public class StatsQuickSave
 		{
-
 			public int EnemiesKilled;
 			public int TimesSpotted;
 		}
@@ -24,24 +22,27 @@ namespace GameManager
 			get => _failureCauseIndex;
 			set
 			{
-				if(_failureCauseIndex == value)
+				if (_failureCauseIndex == value)
 				{
 					return;
 				}
-				
-				_missionFailedManagement.SetCause(value);
+
+				if (_missionFailedManagement != null)
+				{
+					_missionFailedManagement.SetCause(value);
+				}
+
 				_failureCauseIndex = value;
 			}
 		}
 
 		private MissionFailedManagement _missionFailedManagement;
-		private StatsQuickSave _statsQuickSave;
+		private readonly StatsQuickSave _statsQuickSave = new StatsQuickSave();
 
 		private void Start()
 		{
-			// TODO: Find this a better way later
-			_missionFailedManagement = FindAnyObjectByType(typeof(MissionFailedManagement)) as MissionFailedManagement;
-			_statsQuickSave = new StatsQuickSave();
+			// The Mission Failed menu starts out disabled, so make sure inactive objects are included in the search
+			_missionFailedManagement = FindAnyObjectByType<MissionFailedManagement>(FindObjectsInactive.Include);
 		}
 
 		public void QuickSave()

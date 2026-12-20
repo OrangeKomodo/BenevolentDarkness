@@ -44,12 +44,12 @@ namespace UI
 		// Unpause the game
 		public void Resume()
 		{
-			AudioManager.Instance.PlaySound("Select");
-			AudioManager.Instance.PauseSound("Alarm", false);
+			AudioManager.Instance.PlaySound(SoundNames.Select);
+			AudioManager.Instance.PauseSound(SoundNames.Alarm, false);
 			Cursor.lockState = CursorLockMode.Locked;
 			Cursor.visible = false;
 			Time.timeScale = 1;
-			MenuSwitcher.Instance.LoadMenu(0);
+			MenuSwitcher.Instance.LoadMenu(MenuIndexes.InGameHud);
 		}
 	}
 }
