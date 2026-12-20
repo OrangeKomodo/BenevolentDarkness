@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using AI;
 using DamageSystem;
+using Gadgets;
 using GameManager;
 using Items;
 using Spells;
@@ -42,6 +43,8 @@ namespace Player
 		public bool DisguisedAsGuard = false;
 		public bool CanAttack = true;
 		public bool IsSeen = false;
+		// True while the Player stands inside a smoke cloud, where no Enemy can see them
+		public bool InSmoke { get; private set; }
 		public Image HealthBar;
 		public PlatformEffector2D[] AffectedPlatforms;
 		public Transform EnemiesHolder;
@@ -87,6 +90,7 @@ namespace Player
 		private PlayerQuickSave _playerQuickSave;
 
 		private Enemy[] _enemies;
+		private GadgetThrower _gadgetThrower;
 
 		private float _healthRegenBegin;
 
@@ -109,6 +113,7 @@ namespace Player
 			};
 
 			_enemies = EnemiesHolder.GetComponentsInChildren<Enemy>();
+			_gadgetThrower = GetComponent<GadgetThrower>();
 
 			Cursor.lockState = CursorLockMode.Locked;
 			Cursor.visible = false;
@@ -186,7 +191,8 @@ namespace Player
 
 			RawVisibilityFactor = BaseVisibilityFactor + LightTotals;
 
-			VisibilityFactor = Spellcaster.Hidden ? 0f : RawVisibilityFactor;
+			InSmoke = SmokeCloud.Contains(transform.position);
+			VisibilityFactor = Spellcaster.Hidden || InSmoke ? 0f : RawVisibilityFactor;
 		}
 
 		private void HandleHealthRegen()
@@ -305,6 +311,15 @@ namespace Player
 			Spellcaster.EndSpell(Spellcaster.CurrentSpell); //WITH MIMIC THIS GOES FROM THE SPELLCASTER TO THE MIMIC PREFAB BACK TO THE PLAYER (IN-DISGUISE FUNCTION) THEN TO THE PLAYER CONTROLLER
 			Animator.SetTrigger(AttackingHash);
 			Animator.SetInteger(AttackTypeHash, typeOfAttack);
+		}
+
+		// Thrown gadgets reuse the reaching-out "Use" animation
+		public void PlayThrowAnimation()
+		{
+			if (!DisguisedAsGuard)
+			{
+				Animator.SetTrigger(UseHash);
+			}
 		}
 
 		public void ShadowSink(bool inShadowSink)
@@ -449,6 +464,11 @@ namespace Player
 			_playerQuickSave.Spell = Spellcaster.CurrentSpell;
 			_playerQuickSave.Inventory.Clear();
 			_playerQuickSave.Inventory.AddRange(Inventory);
+
+			if (_gadgetThrower != null)
+			{
+				_gadgetThrower.QuickSave();
+			}
 		}
 
 		public void QuickLoad()
@@ -470,6 +490,11 @@ namespace Player
 			Spellcaster.CurrentSpell = _playerQuickSave.Spell;
 			Inventory.Clear();
 			Inventory.AddRange(_playerQuickSave.Inventory);
+
+			if (_gadgetThrower != null)
+			{
+				_gadgetThrower.QuickLoad();
+			}
 		}
 
 		#endregion

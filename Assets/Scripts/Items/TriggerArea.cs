@@ -17,6 +17,9 @@ namespace Items
 		public bool SingleTrigger = false;
 		public bool Triggered = false;
 
+		// Death and Falling Areas only ever affect the Player (Enemies launched into one are put back safely)
+		public bool IsHazard => FunctionNumber == DeathArea || FunctionNumber == FallingArea;
+
 		private PlayerController _playerController;
 
 		private bool _playerIn = false;

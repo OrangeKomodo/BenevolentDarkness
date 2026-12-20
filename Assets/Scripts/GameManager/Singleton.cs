@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using UnityEngine;
 
 namespace GameManager
@@ -7,7 +7,8 @@ namespace GameManager
 	{
 		protected Singleton() : base()
 		{
-			if (this as T == null)
+			// Use a plain type check: Unity's overloaded == reports a MonoBehaviour as null while it's being constructed
+			if (!(this is T))
 			{
 				string className = GetType().Name;
 				throw new InvalidCastException($"Class {className} must inherit from Singleton<{className}>.");

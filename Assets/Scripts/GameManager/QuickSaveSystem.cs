@@ -1,4 +1,5 @@
 ﻿using AI;
+using Gadgets;
 using Items;
 using Player;
 using UnityEngine;
@@ -83,6 +84,11 @@ namespace GameManager
 			Cursor.visible = false;
 			MenuSwitcher.Instance.LoadMenu(MenuIndexes.InGameHud);
 			MoralitySystem.Instance.QuickLoad();
+
+			// Knives, bombs and smoke still in the world belong to the timeline being abandoned
+			ThrownGadget.ClearAll();
+			SmokeCloud.ClearAll();
+
 			_playerController.QuickLoad();
 
 			for (int enemyIndex = 0; enemyIndex < _enemies.Length; enemyIndex++)

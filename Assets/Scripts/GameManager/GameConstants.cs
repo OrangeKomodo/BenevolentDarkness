@@ -80,5 +80,23 @@ namespace GameManager
 		public const string Swish = "Swish";
 		public const string Traitor = "Traitor";
 		public const string Translocation = "Translocation";
+
+		// Gadgets
+		public const string GadgetThrow = "Gadget Throw";
+		public const string GrenadeBounce = "Grenade Bounce";
+		public const string GrenadeExplosion = "Grenade Explosion";
+		public const string KnifeHitFlesh = "Knife Hit Flesh";
+		public const string KnifeHitWall = "Knife Hit Wall";
+		public const string SmokeBomb = "Smoke Bomb";
+	}
+
+	// Legacy Input Manager axes (Project Settings > Input Manager)
+	public static class InputNames
+	{
+		public const string ThrowGadget = "Throw Gadget";
+		public const string CycleGadget = "Cycle Gadget";
+		public const string MouseX = "Mouse X";
+		public const string MouseY = "Mouse Y";
+		public const string Exit = "Exit";
 	}
 }

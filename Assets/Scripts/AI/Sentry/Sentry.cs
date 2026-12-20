@@ -31,10 +31,20 @@ namespace AI.Sentry
 		// Disable the sentry if going this fast (units per second) or faster when a stop is hit.
 		private const float ForceFieldDisableVelocity = 10f;
 		private const float FallRaycastPadding = 0.3f;
+		// Sentries hover rather than fall, so a blast just stuns them for a while instead of throwing them around.
+		private const float BlastStunTime = 3f;
 
 		#endregion
 
 		protected override GameObject StopsHolder => SentryStopsHolder;
+
+		protected override SuspicionMeter.Alert MeterAlert => State switch
+		{
+			SentryState.Disabled => SuspicionMeter.Alert.Hidden,
+			SentryState.Chasing => SuspicionMeter.Alert.Alarmed,
+			_ when IsDazed => SuspicionMeter.Alert.Suspicious,
+			_ => SuspicionMeter.Alert.Calm
+		};
 
 		private Guard.Guard[] _fellowGuards;
 
@@ -75,7 +85,13 @@ namespace AI.Sentry
 			}
 
 			// If in a force field, record the fastest speed traveled and stop any other updates.
-			if (UpdateForceField())
+			if (UpdateDisplacement())
+			{
+				return;
+			}
+
+			// While stunned, hang in the air with the lens dimmed.
+			if (UpdateDaze())
 			{
 				return;
 			}
@@ -122,7 +138,7 @@ namespace AI.Sentry
 		// Take information from the Sentry Stop once one has been reached to determine the Sentry's behavior.
 		public void StopReached(float idleTime, Transform nextStop)
 		{
-			if (Dead || IsInStasis || IsInForceField || State == SentryState.Chasing)
+			if (Dead || IsInStasis || IsDisplaced || State == SentryState.Chasing)
 			{
 				return;
 			}
@@ -218,6 +234,31 @@ namespace AI.Sentry
 			if (impactVelocity >= ForceFieldDisableVelocity)
 			{
 				TakeHit(InstantKillDamage);
+			}
+		}
+
+		// A blast stuns a Sentry in place rather than launching it.
+		public override bool Launch(Vector2 velocity, Vector2 blastPosition)
+		{
+			if (Dead || IsInStasis)
+			{
+				return false;
+			}
+
+			Daze(BlastStunTime);
+			return true;
+		}
+
+		protected override void OnDazeStarted()
+		{
+			_spriteRenderer.sprite = DisabledSprite;
+		}
+
+		protected override void OnDazeEnded()
+		{
+			if (State != SentryState.Disabled)
+			{
+				_spriteRenderer.sprite = State == SentryState.Chasing ? ChasingSprite : UnawareSprite;
 			}
 		}
 

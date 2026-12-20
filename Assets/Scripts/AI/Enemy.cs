@@ -1,12 +1,13 @@
 ﻿using DamageSystem;
 using GameManager;
+using Items;
 using Player;
 using UnityEngine;
 
 namespace AI
 {
-	// Behavior shared by Guards and Sentries: player perception, stasis, Extreme Force fields,
-	// being incapacitated (falling to the ground) and the common parts of the quick save.
+	// Behavior shared by Guards and Sentries: player perception, stasis, being displaced (pushed by an Extreme Force field
+	// or launched by a grenade blast), being dazed, being incapacitated (falling to the ground) and the common parts of the quick save.
 	public abstract class Enemy : LivingEntity
 	{
 		public Transform NextStop;
@@ -16,16 +17,21 @@ namespace AI
 		public LayerMask WhatAreEnemies;
 		public LayerMask WhatIsGround;
 		public LayerMask WhatIsWall;
-		public Transform SuspicionSpriteMask;
+		public SuspicionMeter SuspicionMeter;
 
 		// Suspicion is processed in fixed-size "ticks" so the rates below are per tick, not per frame.
 		private const float PlayerAwarenessUpdateTime = 0.02f;
 		// Cap on how many ticks a single (slow) frame can catch up on.
 		private const float MaxAwarenessTicksPerUpdate = 3f;
-		// How high the suspicion meter's sprite mask rises when Suspicion is full.
-		private const float SuspicionMeterHeight = 0.625f;
 		// Below this speed an Enemy that has left an Extreme Force field is released back to its normal behavior.
 		private const float ForceFieldReleaseVelocity = 0.5f;
+
+		// A launched Enemy can't land before this long in the air, and is put down regardless after the maximum.
+		private const float MinimumLaunchAirTime = 0.25f;
+		private const float MaximumLaunchAirTime = 6f;
+		// A launched Enemy has landed once it's on the ground and has (nearly) stopped falling.
+		private const float LandedVerticalVelocity = 0.1f;
+		private const float GroundCheckPadding = 0.1f;
 
 		private struct EnemyQuickSave
 		{
@@ -38,16 +44,26 @@ namespace AI
 		public Rigidbody2D RigidBody { get; private set; }
 		public BoxCollider2D Collider { get; private set; }
 
+		// True while the Enemy is staggered (by a blast or smoke): it stands still, can't see and its Suspicion is frozen
+		public bool IsDazed => Time.time < _dazedUntil;
+		// True while a grenade blast has thrown the Enemy into the air
+		public bool IsLaunched { get; private set; }
+
 		protected PlayerController PlayerController { get; private set; }
 		protected Transform Floor { get; private set; }
 
 		protected bool PlayerDead { get; private set; }
 		protected bool IsInStasis { get; private set; }
 		protected bool IsInForceField { get; private set; }
+		// True while something is moving the Enemy around against its will
+		protected bool IsDisplaced => IsInForceField || IsLaunched;
 		protected float CurrentVelocity => Mathf.Abs(RigidBody.linearVelocity.x);
 
 		// The GameObject holding this Enemy's patrol stops (disabled while incapacitated)
 		protected abstract GameObject StopsHolder { get; }
+
+		// How the suspicion meter over the Enemy's head should read right now
+		protected abstract SuspicionMeter.Alert MeterAlert { get; }
 
 		private EnemyQuickSave _quickSave;
 
@@ -59,6 +75,15 @@ namespace AI
 		// The trigger of the Extreme Force field that has hold of the Enemy (it's destroyed when the spell expires)
 		private Collider2D _forceField;
 		private float _maxRecordedForceFieldVelocity;
+
+		// Where the blast that launched the Enemy went off, where the Enemy was standing at the time, and when
+		private Vector2 _blastPosition;
+		private Vector2 _launchOrigin;
+		private float _launchTime;
+		private bool _launchEnteredHazard;
+
+		private float _dazedUntil = -1f;
+		private bool _dazeEndPending = false;
 
 		private bool _incapacitationManaged = false;
 		private bool _groundReached = false;
@@ -90,6 +115,15 @@ namespace AI
 			}
 		}
 
+		// The meter is drawn after the Enemy has finished thinking for the frame
+		protected virtual void LateUpdate()
+		{
+			if (SuspicionMeter != null)
+			{
+				SuspicionMeter.Show(SuspicionPercentage, MeterAlert);
+			}
+		}
+
 		#endregion
 
 		#region Player Perception Functions
@@ -97,7 +131,7 @@ namespace AI
 		// Called by the Enemy's Vision when it sees the player.
 		public void CheckSeesPlayer(float playerVisibilityFactor)
 		{
-			if (_playerIsHiding)
+			if (_playerIsHiding || IsDazed)
 			{
 				return;
 			}
@@ -153,9 +187,6 @@ namespace AI
 			}
 
 			SuspicionPercentage = Mathf.Clamp01(SuspicionPercentage);
-
-			// Reflect the suspicion visually
-			SuspicionSpriteMask.localPosition = new Vector3(0f, SuspicionPercentage * SuspicionMeterHeight, 0f);
 		}
 
 		// Called when the player dies.
@@ -169,7 +200,8 @@ namespace AI
 
 		#region Patrol Functions
 
-		// Holds the Enemy forcibly when it's reached its boundary
+		// Holds the Enemy forcibly when it's reached its boundary.
+		// Extreme Force may push Enemies past their patrol, but a blast only throws them around inside it.
 		public void ConstrainEnemy(Vector3 constraintPosition)
 		{
 			if (IsInForceField)
@@ -190,9 +222,15 @@ namespace AI
 			IsInStasis = inStasis;
 		}
 
-		// Called from Update while the Enemy is caught by an Extreme Force field. Records the fastest speed traveled.
+		// Called from Update while the Enemy is displaced. Returns false once it's free to act normally again.
+		protected bool UpdateDisplacement()
+		{
+			return IsLaunched ? UpdateLaunch() : UpdateForceField();
+		}
+
+		// While caught by an Extreme Force field, record the fastest speed traveled.
 		// Returns false once the field has been left (or has expired) and the Enemy has slowed down again.
-		protected bool UpdateForceField()
+		private bool UpdateForceField()
 		{
 			if (!IsInForceField)
 			{
@@ -220,6 +258,118 @@ namespace AI
 
 		// Called when the Enemy hits a Wall or Platform while being pushed by an Extreme Force field.
 		protected abstract void OnForceFieldImpact(float impactVelocity);
+
+		// Called by a grenade blast. Throws the Enemy with the given velocity. Being launched never hurts:
+		// there's no impact damage, no fall damage and no hazard that can kill a launched Enemy.
+		// Returns whether the blast affected the Enemy at all.
+		public virtual bool Launch(Vector2 velocity, Vector2 blastPosition)
+		{
+			if (Dead || IsInStasis || RigidBody == null)
+			{
+				return false;
+			}
+
+			if (IsInForceField)
+			{
+				ReleaseFromForceField();
+			}
+
+			IsLaunched = true;
+			_blastPosition = blastPosition;
+			_launchOrigin = transform.position;
+			_launchTime = Time.time;
+			_launchEnteredHazard = false;
+
+			RigidBody.linearVelocity = velocity;
+			LostPlayer();
+
+			return true;
+		}
+
+		// While launched, wait for the Enemy to come back down. Returns false once it has landed.
+		private bool UpdateLaunch()
+		{
+			float airTime = Time.time - _launchTime;
+			bool landed = airTime >= MinimumLaunchAirTime && RigidBody.linearVelocity.y <= LandedVerticalVelocity && IsGrounded();
+
+			if (!landed && airTime < MaximumLaunchAirTime)
+			{
+				return true;
+			}
+
+			Land();
+			return false;
+		}
+
+		private void Land()
+		{
+			IsLaunched = false;
+			RigidBody.linearVelocity = Vector2.zero;
+
+			// Death and Falling Areas only ever hurt the Player, so an Enemy that comes down in one is unharmed.
+			// So that it isn't stranded in a pit, put it back where the blast caught it.
+			if (_launchEnteredHazard)
+			{
+				transform.position = _launchOrigin;
+				_launchEnteredHazard = false;
+			}
+
+			OnLanded(_blastPosition);
+		}
+
+		// Overridable function for what an Enemy does once it's back on its feet after a blast.
+		protected virtual void OnLanded(Vector2 blastPosition) { }
+
+		private bool IsGrounded()
+		{
+			Bounds bounds = Collider.bounds;
+			float distance = bounds.extents.y + GroundCheckPadding;
+			return Physics2D.Raycast(bounds.center, Vector2.down, distance, WhatIsGround);
+		}
+
+		// Stagger the Enemy for at least the given time (a blast, or standing in smoke).
+		// It stands still, can't see the Player and its Suspicion is frozen until the daze wears off.
+		public void Daze(float duration)
+		{
+			if (!CanBeDazed)
+			{
+				return;
+			}
+
+			bool wasDazed = IsDazed;
+			_dazedUntil = Mathf.Max(_dazedUntil, Time.time + duration);
+			_dazeEndPending = true;
+			LostPlayer();
+
+			if (!wasDazed)
+			{
+				OnDazeStarted();
+			}
+		}
+
+		// Called from Update. Returns true while the Enemy is dazed, and lets it know (once) when the daze wears off.
+		protected bool UpdateDaze()
+		{
+			if (IsDazed)
+			{
+				return true;
+			}
+
+			if (_dazeEndPending)
+			{
+				_dazeEndPending = false;
+				OnDazeEnded();
+			}
+
+			return false;
+		}
+
+		// Whether anything can stagger the Enemy right now
+		protected virtual bool CanBeDazed => !Dead;
+
+		// Overridable functions for unique behavior when a daze begins and ends.
+		protected virtual void OnDazeStarted() { }
+		protected virtual void OnDazeEnded() { }
 
 		#endregion
 
@@ -303,6 +453,7 @@ namespace AI
 		// Handle the Enemy hitting a non-trigger collider.
 		protected virtual void OnCollisionEnter2D(Collision2D collision)
 		{
+			// Only Extreme Force slams hurt; landing from a blast never does
 			if (!IsInForceField)
 			{
 				return;
@@ -324,6 +475,16 @@ namespace AI
 			{
 				IsInForceField = true;
 				_forceField = otherCollider;
+				return;
+			}
+
+			if (IsLaunched)
+			{
+				TriggerArea triggerArea = otherCollider.GetComponent<TriggerArea>();
+				if (triggerArea != null && triggerArea.IsHazard)
+				{
+					_launchEnteredHazard = true;
+				}
 			}
 		}
 
@@ -350,6 +511,16 @@ namespace AI
 			if (IsInForceField)
 			{
 				ReleaseFromForceField();
+			}
+
+			IsLaunched = false;
+			_launchEnteredHazard = false;
+			_dazedUntil = -1f;
+			_dazeEndPending = false;
+
+			if (RigidBody != null)
+			{
+				RigidBody.linearVelocity = Vector2.zero;
 			}
 		}
 

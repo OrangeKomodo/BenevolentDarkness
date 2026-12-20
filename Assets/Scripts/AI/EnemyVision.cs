@@ -1,4 +1,5 @@
 ﻿using GameManager;
+using Gadgets;
 using Player;
 using UnityEngine;
 
@@ -47,7 +48,8 @@ namespace AI
 
 		private void SearchForPlayer()
 		{
-			if (PlayerIsUndetectable || (!_boxVisible && !_circleVisible))
+			// A dazed Enemy sees nothing, and nobody can see the Player while they're inside a smoke cloud
+			if (PlayerIsUndetectable || _enemy.IsDazed || PlayerController.InSmoke || (!_boxVisible && !_circleVisible))
 			{
 				_enemy.LostPlayer();
 				return;
@@ -63,7 +65,9 @@ namespace AI
 			Debug.DrawRay(visionPosition, playerDirection.normalized * clampedDistance, Color.yellow);
 			RaycastHit2D playerRayHit = Physics2D.Raycast(visionPosition, playerDirection, clampedDistance, _lineOfSightMask);
 
-			if (playerRayHit.collider != null && playerRayHit.collider.CompareTag(Tags.Player))
+			// Smoke between the Enemy and the Player blocks the view just like a wall
+			bool blockedBySmoke = SmokeCloud.BlocksLineOfSight(visionPosition, playerRayHit.point);
+			if (playerRayHit.collider != null && playerRayHit.collider.CompareTag(Tags.Player) && !blockedBySmoke)
 			{
 				_enemy.CheckSeesPlayer(PlayerController.VisibilityFactor);
 				return;

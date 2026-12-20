@@ -159,6 +159,42 @@ MonoBehaviour:
     Pitch: 1
     Loop: 0
     PlayOnAwake: 0
+  - ClipName: Gadget Throw
+    Clip: {fileID: 8300000, guid: 47bb9ac6fc9f6eb43a176baf95e6e7ef, type: 3}
+    Volume: 0.8
+    Pitch: 1
+    Loop: 0
+    PlayOnAwake: 0
+  - ClipName: Knife Hit Flesh
+    Clip: {fileID: 8300000, guid: 45c562c49094175429f9a9e194cc7da8, type: 3}
+    Volume: 1
+    Pitch: 1
+    Loop: 0
+    PlayOnAwake: 0
+  - ClipName: Knife Hit Wall
+    Clip: {fileID: 8300000, guid: 15d997c8afc54a5438a7dc3119da6d8e, type: 3}
+    Volume: 0.85
+    Pitch: 1
+    Loop: 0
+    PlayOnAwake: 0
+  - ClipName: Smoke Bomb
+    Clip: {fileID: 8300000, guid: 8ae996fca0bf48a4ea090628ede6b50b, type: 3}
+    Volume: 0.9
+    Pitch: 1
+    Loop: 0
+    PlayOnAwake: 0
+  - ClipName: Grenade Bounce
+    Clip: {fileID: 8300000, guid: fcc3949f77778cd4e9d15cf0e72e5542, type: 3}
+    Volume: 0.7
+    Pitch: 1
+    Loop: 0
+    PlayOnAwake: 0
+  - ClipName: Grenade Explosion
+    Clip: {fileID: 8300000, guid: 25821aa3eaa309e4db19239294bbd452, type: 3}
+    Volume: 1
+    Pitch: 1
+    Loop: 0
+    PlayOnAwake: 0
   MusicMixerGroup: {fileID: 243919384435583198, guid: 9acfcb9d4e72c9e42b65bd5440607716,
     type: 2}
   MusicClips:

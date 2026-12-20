@@ -49,6 +49,15 @@ namespace AI.Guard
 		private const float ForceFieldKillVelocity = 30f;
 		private const float ForceFieldKnockOutVelocity = 10f;
 
+		// Investigating a spot (a downed Guard or a blast): give up on reaching it after this long (it may be out of reach)
+		private const float InvestigationTimeout = 6f;
+		// How long a Guard is dazed after landing from a blast, and how suspicious it is while it searches the blast area.
+		// Kept below 1 so that a blast alone never counts as the Player being spotted.
+		private const float BlastDazeTime = 1.6f;
+		private const float BlastSuspicion = 0.95f;
+		// How suspicious a Guard is when it comes out of a smoke cloud
+		private const float SmokeSuspicion = 0.6f;
+
 		private const float FallRaycastLengthScale = 1.25f;
 		private static readonly Vector3 IncapacitatedHeadPosition = new Vector3(0f, 0.27f, 0f);
 
@@ -69,7 +78,15 @@ namespace AI.Guard
 		protected override GameObject StopsHolder => GuardStopsHolder;
 
 		// True when the Guard can't react to anything right now
-		private bool IsDisrupted => Dead || IsInStasis || IsInForceField || State == GuardState.Corrupted;
+		private bool IsDisrupted => Dead || IsInStasis || IsDisplaced || State == GuardState.Corrupted;
+
+		protected override SuspicionMeter.Alert MeterAlert => State switch
+		{
+			GuardState.Corrupted or GuardState.Dead or GuardState.Unconscious => SuspicionMeter.Alert.Hidden,
+			GuardState.Chasing or GuardState.Alerted => SuspicionMeter.Alert.Alarmed,
+			_ when State == GuardState.Suspicious || IsDazed => SuspicionMeter.Alert.Suspicious,
+			_ => SuspicionMeter.Alert.Calm
+		};
 
 		private Guard[] _fellowGuards;
 		private Guard _closestGuard;
@@ -95,8 +112,14 @@ namespace AI.Guard
 		private readonly float[] _oscillationTimes = new float[NumberOfOscillations];
 		private int _oscillationsOccured = 0;
 
-		private bool _guardFound = false;
-		private Vector3 _downedGuard;
+		// A spot the Guard is running to and searching (a downed Guard, or a blast)
+		private bool _investigating = false;
+		private Vector3 _investigationPoint;
+		private float _investigationGiveUpTime;
+
+		// A blast the Guard will search once it's no longer dazed
+		private bool _blastInvestigationPending = false;
+		private Vector3 _blastInvestigationPoint;
 
 		private float _savedDirection;
 		private GuardState _savedState;
@@ -150,9 +173,18 @@ namespace AI.Guard
 				return;
 			}
 
-			// If in a force field, record the fastest speed traveled and stop any other updates.
-			if (UpdateForceField())
+			// If being pushed by a force field or thrown by a blast, let physics have the Guard and stop any other updates.
+			if (UpdateDisplacement())
 			{
+				_animator.SetFloat(SpeedHash, 0f);
+				return;
+			}
+
+			// While dazed, stand still (looking confused) and stop any other updates.
+			if (UpdateDaze())
+			{
+				RigidBody.linearVelocity = new Vector2(0f, RigidBody.linearVelocity.y);
+				_animator.SetFloat(SpeedHash, 0f);
 				return;
 			}
 
@@ -175,7 +207,7 @@ namespace AI.Guard
 					ChasePlayer();
 					break;
 				case GuardState.Alerted:
-					SearchingForPlayer(_guardFound ? _downedGuard : _lastKnownLocation);
+					SearchingForPlayer(_investigating ? _investigationPoint : _lastKnownLocation);
 					break;
 			}
 
@@ -293,13 +325,13 @@ namespace AI.Guard
 			}
 
 			// Make the Guard Alerted.
-			if (_guardFound || State == GuardState.Chasing && !SeesPlayer)
+			if (_investigating || State == GuardState.Chasing && !SeesPlayer)
 			{
 				State = GuardState.Alerted;
 			}
 
 			// Run code once to spot the Player.
-			if (SuspicionPercentage >= 1f && !_guardFound && State != GuardState.Chasing)
+			if (SuspicionPercentage >= 1f && !_investigating && State != GuardState.Chasing)
 			{
 				HandlePlayerSpotted();
 				State = GuardState.Chasing;
@@ -382,15 +414,34 @@ namespace AI.Guard
 				return;
 			}
 
-			SuspicionPercentage = 1f;
-
-			FlipToFace(fellowGuard.transform.position);
-
-			_guardFound = true;
-			_downedGuard = fellowGuard.transform.position;
+			Investigate(fellowGuard.transform.position, 1f);
 
 			AudioManager.Instance.PlaySound(SoundNames.GuardSurprise);
 			_animator.SetTrigger(SurprisedHash);
+		}
+
+		// Called when a blast goes off within earshot (but not close enough to throw the Guard around).
+		public void HearBlast(Vector2 blastPosition)
+		{
+			if (IsDisrupted || IsIncapacitated || IsDazed || State == GuardState.Chasing || State == GuardState.Alerted)
+			{
+				return;
+			}
+
+			Investigate(new Vector2(blastPosition.x, transform.position.y), BlastSuspicion);
+			_animator.SetTrigger(SurprisedHash);
+		}
+
+		// Run to the given spot and search around it.
+		private void Investigate(Vector3 point, float suspicion)
+		{
+			SuspicionPercentage = Mathf.Max(SuspicionPercentage, suspicion);
+			FlipToFace(point);
+
+			_investigating = true;
+			_investigationPoint = point;
+			_investigationGiveUpTime = Time.time + InvestigationTimeout;
+			ResetSearch();
 		}
 
 		// Chase the player around and attack them while the player is in sight.
@@ -436,7 +487,9 @@ namespace AI.Guard
 		private void SearchingForPlayer(Vector3 searchArea)
 		{
 			// Running toward Search Area
-			if (_guardFound && Vector2.Distance(transform.position, searchArea) > SearchAreaReachedDistance
+			bool investigationAreaReached = Vector2.Distance(transform.position, searchArea) <= SearchAreaReachedDistance
+				|| Time.time > _investigationGiveUpTime;
+			if (_investigating && !investigationAreaReached
 				|| Time.time < _lastSeenTime + GiveUpTime)
 			{
 				RigidBody.linearVelocity = new Vector2(GetDirection(searchArea) * RunSpeed, 0f);
@@ -449,7 +502,7 @@ namespace AI.Guard
 			{
 				if (!_searchUnderway)
 				{
-					_guardFound = false;
+					_investigating = false;
 					_searchUnderway = true;
 					for (int oscillationIndex = 0; oscillationIndex < NumberOfOscillations; oscillationIndex++)
 					{
@@ -499,7 +552,7 @@ namespace AI.Guard
 		// Seek and attack the closest Guard while corrupted.
 		private void AttackGuard(Guard fellowGuard)
 		{
-			if (Dead || IsInStasis || IsInForceField)
+			if (Dead || IsInStasis || IsDisplaced)
 			{
 				return;
 			}
@@ -560,7 +613,6 @@ namespace AI.Guard
 			_animator.SetTrigger(CursedHash);
 
 			State = GuardState.Corrupted;
-			SuspicionSpriteMask.parent.gameObject.SetActive(false);
 		}
 
 		// Find the closest Guard to attack.
@@ -606,6 +658,61 @@ namespace AI.Guard
 			if (impactVelocity >= ForceFieldKnockOutVelocity)
 			{
 				OnGuardUnconscious();
+			}
+		}
+
+		// Blasts never hurt, and don't move Guards that are already down.
+		public override bool Launch(Vector2 velocity, Vector2 blastPosition)
+		{
+			if (IsIncapacitated)
+			{
+				return false;
+			}
+
+			_idling = false;
+			return base.Launch(velocity, blastPosition);
+		}
+
+		// Back on their feet after a blast: dazed for a moment, then (unless Corrupted) off to search where it went off.
+		protected override void OnLanded(Vector2 blastPosition)
+		{
+			if (State != GuardState.Corrupted)
+			{
+				_blastInvestigationPending = true;
+				_blastInvestigationPoint = new Vector3(blastPosition.x, transform.position.y, 0f);
+			}
+
+			Daze(BlastDazeTime);
+		}
+
+		protected override bool CanBeDazed => !IsIncapacitated;
+
+		protected override void OnDazeStarted()
+		{
+			_idling = false;
+			_animator.SetTrigger(ConfusedHash);
+		}
+
+		protected override void OnDazeEnded()
+		{
+			if (IsIncapacitated || State == GuardState.Corrupted)
+			{
+				_blastInvestigationPending = false;
+				return;
+			}
+
+			if (_blastInvestigationPending)
+			{
+				_blastInvestigationPending = false;
+				Investigate(_blastInvestigationPoint, BlastSuspicion);
+				return;
+			}
+
+			// Wandering out of a smoke cloud leaves a calm Guard suspicious.
+			if (State == GuardState.Unaware)
+			{
+				SuspicionPercentage = Mathf.Max(SuspicionPercentage, SmokeSuspicion);
+				State = GuardState.Suspicious;
 			}
 		}
 
@@ -680,8 +787,8 @@ namespace AI.Guard
 		// Handle the Guard hitting a non-trigger collider.
 		protected override void OnCollisionEnter2D(Collision2D collision)
 		{
-			// If in Force Field, check to see if what was hit was a Wall or Platform.
-			if (IsInForceField)
+			// If in Force Field (or launched), check to see if what was hit was a Wall or Platform.
+			if (IsDisplaced)
 			{
 				base.OnCollisionEnter2D(collision);
 				return;
@@ -747,7 +854,8 @@ namespace AI.Guard
 
 			transform.localScale = new Vector3(_savedDirection, transform.localScale.y, transform.localScale.z);
 			State = _savedState;
-			_guardFound = false;
+			_investigating = false;
+			_blastInvestigationPending = false;
 			ResetSearch();
 
 			_animator.SetBool(IncapacitatedHash, IsIncapacitated);
@@ -759,7 +867,6 @@ namespace AI.Guard
 			Revive();
 			_animator.speed = IsInStasis ? 0f : 1f;
 			_animator.SetBool(CorruptedHash, State == GuardState.Corrupted);
-			SuspicionSpriteMask.parent.gameObject.SetActive(State != GuardState.Corrupted);
 		}
 
 		#endregion

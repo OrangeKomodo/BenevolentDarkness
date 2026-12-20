@@ -143,6 +143,7 @@ GameObject:
   - component: {fileID: 114441634926327698}
   - component: {fileID: 114342578977663014}
   - component: {fileID: 114352418811882260}
+  - component: {fileID: 1848701794781613863}
   m_Layer: 8
   m_Name: Player
   m_TagString: Player
@@ -419,7 +420,7 @@ MonoBehaviour:
   RawVisibilityFactor: 0.1
   LightTotals: 0
   InShadowSink: 0
-  DisguisedAsGuard: 0
+  disguisedAsGuard: 0
   CanAttack: 1
   IsSeen: 0
   HealthBar: {fileID: 0}
@@ -489,3 +490,35 @@ MonoBehaviour:
   WhatAreEnemies:
     serializedVersion: 2
     m_Bits: 512
+--- !u!114 &1848701794781613863
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1986503655317534}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef195b12997dd2b4bb21bbbd7b8dd8cd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gadgets.GadgetThrower
+  KnifeCount: 5
+  SmokeBombCount: 3
+  GrenadeCount: 3
+  KnifePrefab: {fileID: 1158974604486678086, guid: 90f6dad555bd97f4a91271427677bb5d,
+    type: 3}
+  SmokeBombPrefab: {fileID: 893105895910628040, guid: a447af980deff874b8a0724a1018846e,
+    type: 3}
+  GrenadePrefab: {fileID: 6715038201793014256, guid: e5d740d0471fef448889b07759b5f829,
+    type: 3}
+  TrajectoryDotSprite: {fileID: 21300000, guid: 1b03b434d26818e45b4e1895f10432de,
+    type: 3}
+  ThrowPoint: {fileID: 4616135726968854}
+  KnifeSpeed: 24
+  MinimumBombSpeed: 5
+  MaximumBombSpeed: 13
+  FullPowerAimDistance: 9
+  ThrowCooldown: 0.4
+  WhatBlocksThrows:
+    serializedVersion: 2
+    m_Bits: 14336
